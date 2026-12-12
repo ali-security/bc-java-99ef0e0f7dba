@@ -1,3 +1,28 @@
 language: java
-jdk:
-  - openjdk8
+dist: jammy
+
+# Gradle must run on JDK 21 (prov compiles a java21 source set with options.release = 21, as
+# upstream ci/test.sh does). Upstream's openjdk8 leg is kept: -PsealTestJdk=8 runs the tests on
+# Temurin 8 through the BC_JDK8 toolchain (see ci/seal-init.gradle).
+env:
+  global:
+    - BC_JDK8=$HOME/jdk8u402-b06
+    - SEAL_JDK21=$HOME/jdk-21.0.2+13
+  jobs:
+    - TEST_TASKS=":util:jar :util:test :pkix:test -PsealTestJdk=8"
+    - TEST_TASKS=":util:jar :util:test :pkix:test"
+    - TEST_TASKS=":core:test -PexcludeTests=org.bouncycastle.pqc.*"
+
+before_install:
+  - curl -fsSL https://github.com/adoptium/temurin8-binaries/releases/download/jdk8u402-b06/OpenJDK8U-jdk_x64_linux_hotspot_8u402b06.tar.gz | tar xz -C $HOME
+  - curl -fsSL https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.2%2B13/OpenJDK21U-jdk_x64_linux_hotspot_21.0.2_13.tar.gz | tar xz -C $HOME
+  - curl -fsSL https://codeload.github.com/bcgit/bc-test-data/tar.gz/refs/tags/r1rv80 | tar xz -C $TRAVIS_BUILD_DIR/..
+  - mv $TRAVIS_BUILD_DIR/../bc-test-data-r1rv80 $TRAVIS_BUILD_DIR/../bc-test-data
+  - export JAVA_HOME=$SEAL_JDK21
+  - export PATH=$JAVA_HOME/bin:$PATH
+  - java -version
+
+install: true
+
+script:
+  - set -f; ./gradlew --no-daemon --console=plain -s --init-script ci/seal-init.gradle $TEST_TASKS
